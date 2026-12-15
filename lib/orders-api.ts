@@ -26,7 +26,7 @@ type CreateOrderPayload = {
   userId?: string;
   deliveryServiceId?: string;
   lensProductPowerId?: string;
-  stockMode?: "LIVE" | "NON_LIVE";
+  stockMode?: "LIVE";
 };
 
 function buildOrderPayload(item: CartItem): CreateOrderPayload {
@@ -125,7 +125,8 @@ export async function createOrderFromLens(
   const cartLikeItem: CartItem = {
     ...lens,
     cartLineId: lens.id,
-    cartLineKey: lens.id,
+    // Staff selection is not a customer cart reservation.
+    cartLineKey: "",
     cartQuantity: safeQuantity,
     isBackorder: false,
   };
@@ -182,7 +183,7 @@ export async function wholesaleCheckout(
     const procurementCount =
       typeof result.procurementCount === "number" ? result.procurementCount : 0;
 
-    if (!response.ok) {
+    if (!response.ok || (Array.isArray(result.failures) && result.failures.length > 0)) {
       return {
         success: false,
         error: result?.error || "Failed to place wholesale orders.",
@@ -495,6 +496,25 @@ export async function updateOrderStatus(
   }
 
   return res.json() as Promise<OrderRecord>;
+}
+
+/** Update one grouped catalog wholesale line; never redistribute the parent's pick. */
+export async function updateWholesaleLinePick(
+  orderId: string,
+  lineId: string,
+  pickedQuantity: number
+): Promise<OrderRecord> {
+  const response = await fetchWithRetry(
+    `/api/orders/${encodeURIComponent(orderId)}/wholesale-lines/${encodeURIComponent(lineId)}/pick`,
+    {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ pickedQuantity }),
+    }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result?.error || "Could not update wholesale power pick.");
+  return result as OrderRecord;
 }
 
 export async function dispatchOrder(

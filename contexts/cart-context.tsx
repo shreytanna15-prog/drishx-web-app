@@ -63,7 +63,7 @@ type CartContextValue = {
   ) => void;
   removeWholesaleCell: (parentCartLineId: string, cellKey: string) => void;
   bulkSetCartQuantities: (
-    lines: Array<{ item: LensItem; quantity: number }>
+    lines: Array<{ item: LensItem; quantity: number; cartLineKey?: string; lineType?: "RETAIL" | "WHOLESALE" }>
   ) => Promise<{ savedCount: number; message?: string }>;
   addWholesaleBatchToCart: (
     input: UpsertWholesaleCartInput
@@ -89,6 +89,7 @@ function toLensItem(entry: CartItem): LensItem {
     brand: entry.brand,
     item: entry.item,
     coating: entry.coating,
+    lensProductPowerId: entry.lensProductPowerId,
   };
 }
 
@@ -165,7 +166,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       try {
         const { item: saved } = await upsertCartLine(
           toLensItem(entry),
-          entry.cartQuantity
+          entry.cartQuantity,
+          undefined,
+          entry.lineType,
+          entry.cartLineKey
         );
         if (syncVersionRef.current.get(cartLineId) !== version) {
           return;
@@ -568,13 +572,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [applyItems, refreshCart, useServerCart]);
 
   const bulkSetCartQuantities = useCallback(
-    async (lines: Array<{ item: LensItem; quantity: number }>) => {
+    async (lines: Array<{ item: LensItem; quantity: number; cartLineKey?: string; lineType?: "RETAIL" | "WHOLESALE" }>) => {
       if (lines.length === 0) {
         return { savedCount: 0 };
       }
 
-      const optimisticItems: CartItem[] = lines.map(({ item, quantity }) => {
-        const cartLineId = buildCartLineId(item);
+      const optimisticItems: CartItem[] = lines.map(({ item, quantity, cartLineKey, lineType }) => {
+        const cartLineId = cartLineKey || buildCartLineId(item);
         const safeQuantity = Math.max(1, Math.floor(quantity));
         return {
           ...item,
@@ -583,6 +587,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           cartQuantity: safeQuantity,
           reservedQuantity: 0,
           isBackorder: false,
+          lineType: lineType ?? "RETAIL",
         };
       });
 

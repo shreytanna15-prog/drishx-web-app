@@ -7,20 +7,29 @@ import { cn } from "@/lib/utils";
 type StorefrontProductCardProps = {
   item: StorefrontShopProduct;
   className?: string;
+  onSelect?: (item: StorefrontShopProduct) => void;
 };
 
-/** Browse-only parent row under a storefront card (buy/detail is a follow-up). */
+/** Storefront parent row — optional onSelect opens catalog power buy flow. */
 export function StorefrontProductCard({
   item,
   className,
+  onSelect,
 }: StorefrontProductCardProps) {
   const coating = item.coatingName?.trim() || item.coating?.trim() || null;
   const variants = Math.max(0, Number(item.variantCount) || 0);
 
+  const interactive = Boolean(onSelect);
+  const Wrapper = interactive ? "button" : "div";
+
   return (
-    <div
+    <Wrapper
+      type={interactive ? "button" : undefined}
+      onClick={onSelect ? () => onSelect(item) : undefined}
       className={cn(
-        "rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] px-4 py-4",
+        "w-full rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] px-4 py-4 text-left",
+        interactive &&
+          "transition-colors hover:border-[color-mix(in_srgb,var(--brand-primary)_55%,var(--brand-card-border))] hover:bg-[color-mix(in_srgb,var(--brand-primary)_6%,var(--brand-card))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]",
         className
       )}
     >
@@ -37,13 +46,12 @@ export function StorefrontProductCard({
           ) : null}
           <p className="mt-1 text-xs font-medium text-[var(--brand-text-muted)]">
             {item.familyName}
-            {item.baseCode ? ` · ${item.baseCode}` : ""}
           </p>
         </div>
         <p className="shrink-0 text-right text-xs font-semibold text-[var(--brand-text-muted)]">
           {variants} variant{variants === 1 ? "" : "s"}
         </p>
       </div>
-    </div>
+    </Wrapper>
   );
 }

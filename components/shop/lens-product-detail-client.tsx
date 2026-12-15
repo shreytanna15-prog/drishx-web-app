@@ -1,12 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { LensProductDetailScreen } from "@/components/shop/lens-product-detail-screen";
 import type { ShopCategoryId } from "@/lib/shop-navigation";
 
+/** Old customer product bookmarks now lead into the catalog-native search/buy path. */
 export function LensProductDetailClient({
-  lensId,
   category,
   catalogItem,
 }: {
@@ -14,27 +14,17 @@ export function LensProductDetailClient({
   category: ShopCategoryId;
   catalogItem: string;
 }) {
-  if (!catalogItem) {
-    return <LensProductDetailRedirect category={category} />;
-  }
+  const router = useRouter();
+  const query = catalogItem.trim() || category;
+  const target = `/shop/search?q=${encodeURIComponent(query)}`;
+
+  useEffect(() => {
+    router.replace(target);
+  }, [router, target]);
 
   return (
-    <LensProductDetailScreen
-      lensId={lensId}
-      category={category}
-      catalogItem={catalogItem}
-    />
+    <main className="mx-auto max-w-3xl px-4 py-8 text-sm text-[var(--brand-text)]">
+      Opening the current catalog… <Link href={target} className="text-[var(--brand-primary)] underline">Continue to products</Link>
+    </main>
   );
-}
-
-function LensProductDetailRedirect({
-  category,
-}: {
-  category: ShopCategoryId;
-}) {
-  const router = useRouter();
-  useEffect(() => {
-    router.replace(`/shop?category=${category}`);
-  }, [category, router]);
-  return null;
 }

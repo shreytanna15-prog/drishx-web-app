@@ -37,6 +37,7 @@ export type WholesaleSpec = {
   gridMode: WholesaleGridMode;
   defaultPairsPerCell: number;
   qtyOverrides: Record<string, number>;
+  powerIdOverrides?: Record<string, string>;
   productAxis: number | null;
   isBifocalLens: boolean;
   isSingleVision: boolean;
@@ -59,6 +60,7 @@ export type WholesaleCartBatchInput = {
   gridMode: WholesaleGridMode;
   defaultPairsPerCell: number;
   qtyOverrides?: Record<string, number>;
+  powerIdOverrides?: Record<string, string>;
   productAxis?: number | null;
   isBifocalLens: boolean;
   isSingleVision: boolean;

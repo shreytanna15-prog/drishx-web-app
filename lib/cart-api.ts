@@ -86,9 +86,11 @@ export async function fetchCart(
 export async function upsertCartLine(
   item: LensItem,
   quantity: number,
-  _headers?: Record<string, string>
+  _headers?: Record<string, string>,
+  lineType?: "RETAIL" | "WHOLESALE",
+  existingCartLineKey?: string
 ): Promise<{ item: CartItem; message?: string }> {
-  const cartLineKey = buildCartLineId(item);
+  const cartLineKey = existingCartLineKey || buildCartLineId(item);
   const lensType = item.lensType ?? "Progressive";
 
   const response = await authFetch("/api/cart", {
@@ -108,6 +110,7 @@ export async function upsertCartLine(
       coating: item.coating,
       item: item.item,
       lensTypeLabel: lensType,
+      ...(lineType ? { lineType } : {}),
       ...(item.lensProductPowerId ? { lensProductPowerId: item.lensProductPowerId } : {}),
     }),
   });
@@ -125,8 +128,10 @@ export async function upsertCartLine(
 
 export const BULK_CART_CHUNK_SIZE = 200;
 
-function toBulkLineBody(item: LensItem, quantity: number) {
-  const cartLineKey = buildCartLineId(item);
+type BulkLine = { item: LensItem; quantity: number; cartLineKey?: string; lineType?: "RETAIL" | "WHOLESALE" };
+
+function toBulkLineBody({ item, quantity, cartLineKey: key, lineType }: BulkLine) {
+  const cartLineKey = key || buildCartLineId(item);
   const lensType = item.lensType ?? "Progressive";
 
   return {
@@ -144,13 +149,14 @@ function toBulkLineBody(item: LensItem, quantity: number) {
     coating: item.coating,
     item: item.item,
     lensTypeLabel: lensType,
+    ...(lineType ? { lineType } : {}),
     ...(item.lensProductPowerId ? { lensProductPowerId: item.lensProductPowerId } : {}),
   };
 }
 
 /** @deprecated Headers are ignored; authFetch attaches a live Bearer token. */
 export async function bulkUpsertCartLines(
-  lines: Array<{ item: LensItem; quantity: number }>,
+  lines: BulkLine[],
   _headers?: Record<string, string>
 ): Promise<{ count: number; message?: string }> {
   if (lines.length === 0) {
@@ -165,7 +171,7 @@ export async function bulkUpsertCartLines(
     const response = await authFetch("/api/cart/bulk", {
       method: "POST",
       body: JSON.stringify({
-        lines: chunk.map((line) => toBulkLineBody(line.item, line.quantity)),
+        lines: chunk.map(toBulkLineBody),
       }),
     });
 
@@ -202,6 +208,7 @@ export type UpsertWholesaleCartInput = {
   gridMode: WholesaleSpec["gridMode"];
   defaultPairsPerCell: number;
   qtyOverrides?: Record<string, number>;
+  powerIdOverrides?: Record<string, string>;
   productAxis?: number | null;
   isBifocalLens: boolean;
   isSingleVision: boolean;

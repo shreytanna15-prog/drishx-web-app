@@ -35,7 +35,9 @@ import {
   parseShopCategory,
   shopCategoryDisplayTitle,
   shopCategoryToFilter,
+  type ShopCategoryId,
 } from "@/lib/shop-navigation";
+import { storefrontProductBuyHref } from "@/lib/storefront-navigation";
 import type { LensItem } from "@/lib/types/lens";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +72,7 @@ function filterStorefrontProducts(
 export function ShopProductsScreen() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const category = parseShopCategory(searchParams.get("category"));
+  const category: ShopCategoryId = parseShopCategory(searchParams.get("category"));
   const selectedItem = searchParams.get("item")?.trim() ?? "";
   const cardId = searchParams.get("cardId")?.trim() ?? "";
   const useStorefront = Boolean(cardId);
@@ -489,7 +491,13 @@ export function ShopProductsScreen() {
         ) : useStorefront ? (
           <div className="space-y-3">
             {visibleStorefrontProducts.map((item) => (
-              <StorefrontProductCard key={item.productId} item={item} />
+              <StorefrontProductCard
+                key={item.productId}
+                item={item}
+                onSelect={() =>
+                  router.push(storefrontProductBuyHref(item, category, cardId))
+                }
+              />
             ))}
           </div>
         ) : (

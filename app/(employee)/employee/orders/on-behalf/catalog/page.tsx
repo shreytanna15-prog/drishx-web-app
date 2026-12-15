@@ -21,7 +21,6 @@ export default function EmployeeOnBehalfCatalogPage() {
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [stockMode, setStockMode] = useState<"LIVE" | "NON_LIVE">("LIVE");
   const [deliveryServiceId, setDeliveryServiceId] = useState("");
   const { data, loading, error, refetch } = useGetCatalogPowers({ q, page, limit: 24 });
   const { data: services } = useGetCatalogDeliveryServices();
@@ -44,8 +43,12 @@ export default function EmployeeOnBehalfCatalogPage() {
 
   const selected = data?.items.find((item) => item.id === selectedId);
   const units = Number(quantity);
-  const canOrder = selected && deliveryServiceId && Number.isInteger(units) && units > 0 &&
-    (stockMode !== "LIVE" || units <= selected.available);
+  const canOrder =
+    selected &&
+    deliveryServiceId &&
+    Number.isInteger(units) &&
+    units > 0 &&
+    units <= selected.available;
 
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 text-[var(--brand-text)]">
@@ -83,13 +86,7 @@ export default function EmployeeOnBehalfCatalogPage() {
       {selected ? (
         <section className="space-y-4 rounded-xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] p-5">
           <h2 className="text-xl font-semibold">Order {selected.skuCode}</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1 text-sm">Stock mode
-              <select className="block w-full rounded-md border p-2" value={stockMode} onChange={(event) => setStockMode(event.target.value as "LIVE" | "NON_LIVE")}>
-                <option value="LIVE">Live</option>
-                <option value="NON_LIVE">Non-live</option>
-              </select>
-            </label>
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm">Quantity
               <Input type="number" min={1} step={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
             </label>
@@ -104,7 +101,7 @@ export default function EmployeeOnBehalfCatalogPage() {
           </div>
           {orderError ? <p role="alert" className="text-red-600">{orderError.message}</p> : null}
           <Button disabled={!canOrder || pending} onClick={() => void mutate({
-            lensProductPowerId: selected.id, quantity: units, stockMode, deliveryServiceId, userId: context.userId,
+            lensProductPowerId: selected.id, quantity: units, deliveryServiceId, userId: context.userId,
           })}>
             {pending ? "Placing…" : "Place on-behalf order"}
           </Button>
