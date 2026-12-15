@@ -29,14 +29,17 @@ export type OrderAssignee = {
 export type WholesaleOrderLineItem = {
   id: string;
   powerKey: string;
+  lensProductPowerId?: string | null;
   quantity: number;
   reservedQuantity?: number;
+  pickedQuantity?: number;
   unitPrice?: number;
   totalAmount?: number;
   sph: number;
   cyl?: number | null;
   axis?: number | null;
   add?: number | null;
+  eye?: string | null;
   needsProcurement?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -45,6 +48,8 @@ export type WholesaleOrderLineItem = {
 export type OrderRecord = {
   id: string;
   lensProductPowerId?: string | null;
+  /** Products-catalog display name from the API when present. */
+  catalogLabel?: string | null;
   orderNumber?: number | null;
   checkoutBatchId?: string | null;
   orderImageUrl?: string | null;

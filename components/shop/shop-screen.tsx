@@ -1,6 +1,6 @@
 "use client";
 
-import { Blend, Eye, Layers, ShoppingCart, Boxes } from "lucide-react";
+import { Blend, Eye, Layers, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, type ComponentType } from "react";
@@ -63,9 +63,6 @@ export function ShopScreen() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild className="h-11 rounded-xl border-[var(--brand-input-border)] px-4 font-semibold text-[var(--brand-primary)]">
-              <Link href="/shop/catalog"><Boxes className="size-4" />Catalog stock</Link>
-            </Button>
             <Button
               variant="outline"
               asChild

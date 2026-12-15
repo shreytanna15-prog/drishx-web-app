@@ -9,7 +9,6 @@ import {
   SearchX,
   ShoppingBag,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,8 @@ import {
   formatSphCylSlash,
   LENS_PRICE_PER_PAIR_LABEL,
 } from "@/lib/lens-display";
-import { fetchLensesPage, mapApiLens } from "@/lib/lenses-api";
+import { fetchCatalogPowers } from "@/lib/catalog-stock-api";
+import { catalogFamilyForFilter, catalogPowerToLensItem } from "@/lib/catalog-power-lens";
 import { lineTotalForPieceQuantity } from "@/lib/lens-pricing";
 import { consumePendingOnBehalfSelection } from "@/lib/on-behalf-selection";
 import { formatPairQuantity, pairsFromPieces } from "@/lib/order-quantity";
@@ -56,7 +56,7 @@ const CUSTOM_ORDER_OPTIONS = [
   {
     id: "catalog",
     label: "Catalog stock",
-    description: "Order by variant + power (live / non-live)",
+    description: "Order by catalog variant + power (LIVE)",
     path: EMPLOYEE_ON_BEHALF_CATALOG_PATH,
   },
   {
@@ -303,18 +303,18 @@ export function EmployeeOrderOnBehalfScreen() {
     const currentRequestId = ++productRequestIdRef.current;
 
     try {
-      const data = await fetchLensesPage({
+      const data = await fetchCatalogPowers({
         page,
         limit: ON_BEHALF_PRODUCTS_PAGE_SIZE,
-        type: activeFilterRef.current,
-        search: debouncedProductSearchRef.current,
+        family: catalogFamilyForFilter(activeFilterRef.current),
+        q: debouncedProductSearchRef.current,
       });
 
       if (currentRequestId !== productRequestIdRef.current) {
         return;
       }
 
-      const mapped = data.items.map(mapApiLens);
+      const mapped = data.items.map(catalogPowerToLensItem).filter((item): item is LensItem => item !== null);
       setProducts((current) => {
         const merged = replace ? mapped : [...current, ...mapped];
         const deduped = new Map<string, LensItem>();
@@ -323,7 +323,7 @@ export function EmployeeOrderOnBehalfScreen() {
         }
         return [...deduped.values()];
       });
-      setTotalProducts(data.total);
+      setTotalProducts(data.total ?? 0);
       productsPageRef.current = data.page;
       hasMoreProductsRef.current = data.hasMore;
       setHasMoreProducts(data.hasMore);
@@ -433,6 +433,19 @@ export function EmployeeOrderOnBehalfScreen() {
     );
   }
 
+  function addCatalogLine(lens: LensItem) {
+    if (!lens.lensProductPowerId) return;
+    setSelectedLines((current) => {
+      const existing = current.find((line) => line.lens.lensProductPowerId === lens.lensProductPowerId);
+      if (existing) {
+        return current.map((line) =>
+          line === existing ? { ...line, quantity: line.quantity + 1 } : line
+        );
+      }
+      return [...current, { lens, quantity: 1 }];
+    });
+  }
+
   async function placeOrderOnBehalf() {
     if (!selectedCustomerId) {
       window.alert("Please select a customer first.");
@@ -440,6 +453,10 @@ export function EmployeeOrderOnBehalfScreen() {
     }
     if (selectedLines.length === 0) {
       window.alert("Please add at least one product.");
+      return;
+    }
+    if (selectedLines.some((line) => !line.lens.lensProductPowerId)) {
+      window.alert("Your selection contains an older lens. Remove it and select its power from the current catalog.");
       return;
     }
     if (orderNotes.trim().length > ORDER_NOTES_MAX_LENGTH) {
@@ -852,10 +869,12 @@ export function EmployeeOrderOnBehalfScreen() {
               ) : (
                 <div className="space-y-2.5">
                   {products.map((lens) => (
-                    <Link
+                    <button
                       key={getLensStableKey(lens)}
-                      href={`/employee/orders/on-behalf/lens/${lens.id}?payload=${encodeURIComponent(JSON.stringify(lens))}`}
-                      className="block rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] p-4 transition-all hover:border-[var(--brand-primary)]/45 hover:shadow-[0_8px_24px_-10px_rgba(240,161,50,0.28)]"
+                      type="button"
+                      onClick={() => addCatalogLine(lens)}
+                      aria-label={`Add ${formatLensLabel(lens)} to order`}
+                      className="block w-full rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] p-4 text-left transition-all hover:border-[var(--brand-primary)]/45 hover:shadow-[0_8px_24px_-10px_rgba(240,161,50,0.28)]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-bold text-[var(--brand-text)]">
@@ -874,7 +893,8 @@ export function EmployeeOrderOnBehalfScreen() {
                           {lens.item}
                         </p>
                       ) : null}
-                    </Link>
+                      <span className="mt-1 block text-xs font-semibold text-[var(--brand-primary)]">Add power to order</span>
+                    </button>
                   ))}
 
                   {loadingMoreProducts ? (

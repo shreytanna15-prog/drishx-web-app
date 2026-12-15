@@ -206,15 +206,15 @@ export function CartScreen() {
         deliveryServiceId || undefined
       );
 
-      if (wholesaleResult.success) {
-        successCount += wholesaleResult.successCount;
-        procurementCount += wholesaleResult.procurementCount;
-      } else {
-        failures.push(mapCheckoutErrorMessage(wholesaleResult.error));
+      successCount += wholesaleResult.successCount ?? 0;
+      procurementCount += wholesaleResult.procurementCount ?? 0;
+      if (!wholesaleResult.success) {
         if (wholesaleResult.partialFailures?.length) {
           failures.push(
             ...wholesaleResult.partialFailures.map(mapCheckoutErrorMessage)
           );
+        } else {
+          failures.push(mapCheckoutErrorMessage(wholesaleResult.error));
         }
       }
     }

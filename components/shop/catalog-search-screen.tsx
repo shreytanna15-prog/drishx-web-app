@@ -12,24 +12,21 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LensProductCard } from "@/components/shop/lens-product-card";
+import { fetchCatalogPowers, type CatalogPower } from "@/lib/catalog-stock-api";
+import { catalogFamilyForFilter, catalogPowerToLensItem } from "@/lib/catalog-power-lens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   DEFAULT_LENS_SORT,
-  fetchLensesPage,
   LENS_SORT_OPTIONS,
   LOAD_MORE_AT_INDEX,
-  mapApiLens,
   type LensSortOption,
-  type PowerMatchMeta,
 } from "@/lib/lenses-api";
 import {
-  lensTypeToShopCategory,
   shopCategoryToFilter,
   type ShopCategoryId,
 } from "@/lib/shop-navigation";
-import type { FilterOption, LensItem } from "@/lib/types/lens";
 import { cn } from "@/lib/utils";
 
 const TYPE_FILTERS: { key: "all" | ShopCategoryId; label: string }[] = [
@@ -50,40 +47,9 @@ const CATEGORY_SHORTCUTS: Record<string, ShopCategoryId> = {
   singlevision: "sv",
 };
 
-function typeFilterToOption(key: "all" | ShopCategoryId): FilterOption {
-  if (key === "all") return "All";
-  return shopCategoryToFilter(key);
-}
-
-function productHref(item: LensItem): string {
-  const category = lensTypeToShopCategory(item.lensType);
-  const catalogItem = item.item?.trim() ?? "";
-  const params = new URLSearchParams({ category });
-  if (catalogItem) params.set("item", catalogItem);
-  return `/shop/products/${item.id}?${params.toString()}`;
-}
-
-function formatDiopter(value: number): string {
-  if (Math.abs(value) < 1e-9) return "0";
-  return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
-}
-
-function formatPowerMatchLabel(match: PowerMatchMeta): string {
-  const sph = formatDiopter(match.querySph);
-  const cyl =
-    match.queryCyl === null || match.queryCyl === undefined
-      ? "—"
-      : formatDiopter(match.queryCyl);
-  return `${sph}/${cyl}`;
-}
-
-function powerMatchHint(match: PowerMatchMeta): string | null {
-  if (match.mode === "exact") return null;
-  const label = formatPowerMatchLabel(match);
-  if (match.mode === "range") {
-    return `No exact ${label} endpoint — showing products whose power range covers it.`;
-  }
-  return `No exact ${label} — showing closest available powers.`;
+function productHref(item: CatalogPower): string {
+  const category = item.familyCode === "KT" ? "kt" : item.familyCode === "V2" ? "v2" : "sv";
+  return `/shop/storefront/product?${new URLSearchParams({ productId: item.productId, category })}`;
 }
 
 function syncTypeChipFromQuery(query: string): ShopCategoryId | null {
@@ -99,9 +65,8 @@ export function CatalogSearchScreen() {
   const [typeFilter, setTypeFilter] = useState<"all" | ShopCategoryId>(() => {
     return syncTypeChipFromQuery(urlQuery) ?? "all";
   });
-  const [lenses, setLenses] = useState<LensItem[]>([]);
+  const [powers, setPowers] = useState<CatalogPower[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [powerMatch, setPowerMatch] = useState<PowerMatchMeta | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -181,30 +146,25 @@ export function CatalogSearchScreen() {
     setError(null);
 
     try {
-      const data = await fetchLensesPage({
+      const data = await fetchCatalogPowers({
         page: pageToLoad,
-        type: typeFilterToOption(typeForRequest),
-        search: q,
+        family: typeForRequest === "all" ? undefined : catalogFamilyForFilter(shopCategoryToFilter(typeForRequest)),
+        q: shortcutType ? undefined : q,
         sort: sortRef.current,
       });
 
       if (currentRequestId !== requestIdRef.current) return;
 
-      const mapped = data.items.map(mapApiLens);
-      setLenses((current) => (replace ? mapped : [...current, ...mapped]));
-      setTotalCount(data.total);
-      if (replace) {
-        setPowerMatch(data.powerMatch ?? null);
-      }
+      setPowers((current) => (replace ? data.items : [...current, ...data.items]));
+      setTotalCount(data.total ?? 0);
       pageRef.current = data.page;
       hasMoreRef.current = data.hasMore;
       setHasMore(data.hasMore);
     } catch {
       if (currentRequestId !== requestIdRef.current) return;
       if (pageToLoad === 1) {
-        setLenses([]);
+        setPowers([]);
         setTotalCount(0);
-        setPowerMatch(null);
       }
       setError("Unable to load search results.");
     } finally {
@@ -243,10 +203,9 @@ export function CatalogSearchScreen() {
     if (sentinel) observer.observe(sentinel);
 
     return () => observer.disconnect();
-  }, [loadPage, initialLoading, lenses.length, hasMore]);
+  }, [loadPage, initialLoading, powers.length, hasMore]);
 
   const hasQuery = debouncedSearch.trim().length > 0;
-  const matchHint = powerMatch ? powerMatchHint(powerMatch) : null;
 
   return (
     <div className="relative mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -345,7 +304,7 @@ export function CatalogSearchScreen() {
               Retry
             </Button>
           </div>
-        ) : lenses.length === 0 ? (
+        ) : powers.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] px-6 py-16 text-center">
             <Package className="size-10 text-[var(--brand-text-muted)]" />
             <p className="text-sm font-medium text-[var(--brand-text-muted)]">
@@ -365,29 +324,23 @@ export function CatalogSearchScreen() {
                 {totalCount} result{totalCount === 1 ? "" : "s"}
                 {hasQuery ? ` for "${debouncedSearch}"` : ""}
               </p>
-              {matchHint ? (
-                <p className="text-xs font-medium text-[var(--brand-primary)]">
-                  {matchHint}
-                </p>
-              ) : null}
             </div>
-            {lenses.map((item, index) => (
-              <LensProductCard
-                key={`${item.id}-${index}`}
-                item={item}
-                href={productHref(item)}
-              />
-            ))}
+            {powers.map((item) => {
+              const lens = catalogPowerToLensItem(item);
+              return lens ? (
+                <LensProductCard key={item.id} item={lens} href={productHref(item)} />
+              ) : null;
+            })}
             {loadingMore && (
               <div className="space-y-3 pt-2">
                 <Skeleton className="h-24 rounded-2xl" />
                 <Skeleton className="h-24 rounded-2xl" />
               </div>
             )}
-            {hasMore && lenses.length >= LOAD_MORE_AT_INDEX && (
+            {hasMore && powers.length >= LOAD_MORE_AT_INDEX && (
               <div id="catalog-search-sentinel" className="h-4" />
             )}
-            {hasMore && !loadingMore && lenses.length > 0 && (
+            {hasMore && !loadingMore && powers.length > 0 && (
               <div className="flex justify-center pt-4">
                 <Button
                   variant="outline"

@@ -17,6 +17,7 @@ export type PickState = "full" | "partial" | "none" | "cancelled";
 
 export type PowerLineRow = {
   orderId: string;
+  wholesaleLineItemId?: string;
   orderIds?: string[];
   sphCylLabel: string;
   /** Preferred eye when set (e.g. LEFT / RIGHT), shown like cart. */
@@ -129,6 +130,14 @@ function getProductMeta(order: OrderRecord): {
   subtitle: string;
 } {
   const lensLabel = formatLensType(order.lensType);
+  const catalogLabel = order.catalogLabel?.trim();
+  if (catalogLabel) {
+    return {
+      key: `catalog-${order.id}`,
+      title: catalogLabel,
+      subtitle: "",
+    };
+  }
 
   if (order.singleVisionLens?.id) {
     const lens = order.singleVisionLens;
@@ -258,15 +267,15 @@ function formatAxisLabel(line: OrderPowerDisplayLine): string {
   return formatAxisDisplay(line.axis);
 }
 
-function formatEyeLabel(order: OrderRecord): string | undefined {
-  const details = getOrderLensDetails(order);
-  return formatProgressiveEyeLabel(details?.eye ?? order.eye);
+function formatEyeLabel(line: OrderPowerDisplayLine): string | undefined {
+  const details = getOrderLensDetails(line.order);
+  return formatProgressiveEyeLabel(line.eye ?? details?.eye ?? line.order.eye);
 }
 
 function powerLineMergeKey(
-  line: Pick<PowerLineRow, "sphCylLabel" | "addLabel" | "axisLabel" | "eye">
+  line: Pick<PowerLineRow, "sphCylLabel" | "addLabel" | "axisLabel" | "eye" | "wholesaleLineItemId">
 ): string {
-  return `${line.sphCylLabel}|${line.addLabel}|${line.axisLabel}|${line.eye ?? ""}`;
+  return `${line.wholesaleLineItemId ?? ""}|${line.sphCylLabel}|${line.addLabel}|${line.axisLabel}|${line.eye ?? ""}`;
 }
 
 function buildPowerLineRow(
@@ -275,8 +284,9 @@ function buildPowerLineRow(
 ): PowerLineRow {
   return {
     orderId: line.order.id,
+    wholesaleLineItemId: line.wholesaleLineItemId,
     sphCylLabel: formatSphCylOnly(line),
-    eye: formatEyeLabel(line.order),
+    eye: formatEyeLabel(line),
     addLabel: formatAddLabel(line),
     axisLabel: formatAxisLabel(line),
     ordered: pick.ordered,
@@ -335,15 +345,20 @@ export function getLinePickInfo(order: OrderRecord): {
 
 function getPowerLinePickInfo(
   order: OrderRecord,
-  lineQuantity: number
+  line: OrderPowerDisplayLine
 ): { ordered: number; picked: number; pickState: PickState } {
   const orderPick = getLinePickInfo(order);
-  const ordered = Math.max(1, Number(lineQuantity) || 1);
+  const ordered = Math.max(1, Number(line.quantity) || 1);
 
-  // Wholesale parent pick state is order-level; scale proportionally when known.
   if (orderPick.pickState === "cancelled") {
     return { ordered, picked: 0, pickState: "cancelled" };
   }
+  if (line.catalogPickedQuantity !== undefined) {
+    const picked = Math.max(0, Math.min(ordered, Math.floor(line.catalogPickedQuantity)));
+    return { ordered, picked, pickState: derivePickState(ordered, picked, false) };
+  }
+
+  // Historical wholesale lines lack per-line tracking; retain the parent estimate.
   if (orderPick.pickState === "full") {
     return { ordered, picked: ordered, pickState: "full" };
   }
@@ -430,7 +445,7 @@ export function buildOrderProductSections(
     const powerLines = getOrderPowerDisplayLines(order);
 
     for (const powerLine of powerLines) {
-      const pick = getPowerLinePickInfo(order, powerLine.quantity);
+      const pick = getPowerLinePickInfo(order, powerLine);
       const line = buildPowerLineRow(powerLine, pick);
 
       const existing = sections.get(meta.key);

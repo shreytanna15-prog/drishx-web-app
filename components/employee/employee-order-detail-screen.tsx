@@ -72,7 +72,7 @@ export function EmployeeOrderDetailScreen() {
   const handleUpdateLine = useCallback(
     async (
       orderId: string,
-      payload: { status: OrderTrackingStatus; pickedQuantity: number }
+      payload: { status: OrderTrackingStatus; pickedQuantity?: number }
     ) => {
       setUpdatingOrderId(orderId);
       try {

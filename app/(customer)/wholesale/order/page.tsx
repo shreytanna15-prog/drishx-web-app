@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { WholesaleOrderScreen } from "@/components/wholesale/wholesale-order-screen";
+import { CatalogWholesaleOrderScreen } from "@/components/wholesale/catalog-wholesale-order-screen";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function WholesaleOrderPage() {
@@ -12,7 +12,7 @@ export default function WholesaleOrderPage() {
         </div>
       }
     >
-      <WholesaleOrderScreen />
+      <CatalogWholesaleOrderScreen />
     </Suspense>
   );
 }
