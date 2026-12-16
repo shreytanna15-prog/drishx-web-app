@@ -324,8 +324,8 @@ export function ShopProductsScreen() {
     cn(
       "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors sm:text-sm",
       active
-        ? "border-[var(--brand-primary)] bg-[var(--brand-primary)]/12 text-[var(--brand-primary)]"
-        : "border-[var(--brand-card-border)] bg-[var(--brand-card)] text-[var(--brand-text-muted)] hover:text-[var(--brand-text)]"
+        ? "border-(--brand-primary) bg-(--brand-primary)/12 text-(--brand-primary)"
+        : "border-(--brand-card-border) bg-(--brand-card) text-(--brand-text-muted) hover:text-(--brand-text)"
     );
 
   const isEmpty = useStorefront
@@ -339,7 +339,7 @@ export function ShopProductsScreen() {
           <Button
             variant="ghost"
             asChild
-            className="w-fit rounded-xl px-0 font-semibold text-[var(--brand-link)] hover:bg-[var(--brand-primary)]/10"
+            className="w-fit rounded-xl px-0 font-semibold text-(--brand-link) hover:bg-(--brand-primary)/10"
           >
             <Link href={`/shop?category=${category}`}>
               <ArrowLeft className="size-4" />
@@ -349,13 +349,13 @@ export function ShopProductsScreen() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[var(--brand-link)]">
+              <p className="text-xs font-bold uppercase tracking-wider text-(--brand-link)">
                 {categoryTitle}
               </p>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[var(--brand-text)] sm:text-3xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-(--brand-text) sm:text-3xl">
                 {selectedItem || "Products"}
               </h1>
-              <p className="mt-1 text-sm font-medium text-[var(--brand-text-muted)]">
+              <p className="mt-1 text-sm font-medium text-(--brand-text-muted)">
                 {initialLoading
                   ? "Loading products…"
                   : `${listCount} product${listCount === 1 ? "" : "s"}`}
@@ -364,7 +364,7 @@ export function ShopProductsScreen() {
 
             <div className="flex w-full flex-col gap-2 sm:max-w-sm">
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--brand-text-muted)]" />
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-(--brand-text-muted)" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -373,7 +373,7 @@ export function ShopProductsScreen() {
                       ? "Search product, coating…"
                       : "Search power, coating, plano…"
                   }
-                  className="h-11 rounded-xl border-[var(--brand-input-border)] bg-[var(--brand-input-bg)] pl-10"
+                  className="h-11 rounded-xl border-(--brand-input-border) bg-(--brand-input-bg) pl-10"
                 />
               </div>
               {!useStorefront ? (
@@ -382,7 +382,7 @@ export function ShopProductsScreen() {
                     value={sort}
                     onChange={(e) => setSort(e.target.value as LensSortOption)}
                     aria-label="Sort products"
-                    className="h-11 w-full appearance-none rounded-xl border border-[var(--brand-input-border)] bg-[var(--brand-input-bg)] px-3 pr-10 text-sm font-semibold text-[var(--brand-text)] outline-none"
+                    className="h-11 w-full appearance-none rounded-xl border border-(--brand-input-border) bg-(--brand-input-bg) px-3 pr-10 text-sm font-semibold text-(--brand-text) outline-none"
                   >
                     {LENS_SORT_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -390,7 +390,7 @@ export function ShopProductsScreen() {
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[var(--brand-text-muted)]" />
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-(--brand-text-muted)" />
                 </div>
               ) : null}
             </div>
@@ -461,9 +461,9 @@ export function ShopProductsScreen() {
             ))}
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] px-6 py-16 text-center">
-            <AlertCircle className="size-10 text-[var(--brand-danger)]" />
-            <p className="text-sm font-medium text-[var(--brand-text-muted)]">
+          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-(--brand-card-border) bg-(--brand-card) px-6 py-16 text-center">
+            <AlertCircle className="size-10 text-(--brand-danger)" />
+            <p className="text-sm font-medium text-(--brand-text-muted)">
               {error}
             </p>
             <Button
@@ -475,16 +475,16 @@ export function ShopProductsScreen() {
                   void loadPage(1, true);
                 }
               }}
-              className="rounded-xl bg-[var(--brand-primary)] font-bold text-[var(--brand-primary-text)]"
+              className="rounded-xl bg-(--brand-primary) font-bold text-(--brand-primary-text)"
             >
               <RefreshCw className="size-4" />
               Retry
             </Button>
           </div>
         ) : isEmpty ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] px-6 py-16 text-center">
-            <Package className="size-10 text-[var(--brand-text-muted)]" />
-            <p className="text-sm font-medium text-[var(--brand-text-muted)]">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-(--brand-card-border) bg-(--brand-card) px-6 py-16 text-center">
+            <Package className="size-10 text-(--brand-text-muted)" />
+            <p className="text-sm font-medium text-(--brand-text-muted)">
               {emptyMessage}
             </p>
           </div>
@@ -506,7 +506,8 @@ export function ShopProductsScreen() {
               <LensProductCard
                 key={`${item.id}-${index}`}
                 item={item}
-                href={`/shop/products/${item.id}?category=${category}&item=${encodeURIComponent(selectedItem)}`}
+                // Cutover fence: SV/KT/V2 must not use legacy PDP — search → storefront buy.
+                href={`/shop/search?q=${encodeURIComponent(item.brand || item.item || selectedItem || category)}`}
               />
             ))}
             {loadingMore && (
@@ -523,7 +524,7 @@ export function ShopProductsScreen() {
                 <Button
                   variant="outline"
                   onClick={() => void loadPage(pageRef.current + 1, false)}
-                  className="rounded-xl border-[var(--brand-input-border)] font-semibold"
+                  className="rounded-xl border-(--brand-input-border) font-semibold"
                 >
                   Load more products
                 </Button>
