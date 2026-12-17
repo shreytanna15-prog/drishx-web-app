@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CoatingDot } from "@/components/shop/coating-dot";
+import { GroupedPowerPicker } from "@/components/shop/grouped-power-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCart } from "@/contexts/cart-context";
@@ -13,6 +14,7 @@ import { buildCartLineId, sanitizePairQuantityInput } from "@/lib/cart-utils";
 import { LENS_PRICE_PER_PAIR_LABEL } from "@/lib/lens-display";
 import type { StorefrontShopProduct } from "@/lib/lenses-api";
 import { useGetCatalogPowers } from "@/lib/modules/catalog-stock/query/use-get-catalog-powers";
+import { useGetProductPowerPicker } from "@/lib/modules/product-sku-group/query/use-get-product-power-picker";
 import {
   catalogPowerToLensItem,
   formatCatalogPowerLabel,
@@ -45,11 +47,17 @@ export function StorefrontProductBuyScreen({
   const [error, setError] = useState<string | null>(null);
 
   const cutoverFamily = isStorefrontCutoverFamily(product.familyCode);
+  const {
+    data: picker,
+    loading: pickerLoading,
+  } = useGetProductPowerPicker(product.productId, cutoverFamily);
+  const groupedMode = picker?.mode === "grouped";
   const { data, loading, error: loadError, refetch, refreshing } = useGetCatalogPowers({
     productId: product.productId,
     q: powerSearch.trim() || undefined,
     page,
     limit: 24,
+    enabled: cutoverFamily && !groupedMode && !pickerLoading,
   });
 
   const selectedPower = useMemo(
@@ -62,14 +70,7 @@ export function StorefrontProductBuyScreen({
     ? `/shop/products?category=${category}&cardId=${encodeURIComponent(cardId)}`
     : "/shop/search";
 
-  async function handleAddToCart(power: CatalogPower) {
-    const displayQty = Number(quantityInput);
-    const qtyError = validateDisplayQuantityForMode(displayQty, "pair", "retail");
-    if (qtyError) {
-      setError(qtyError);
-      return;
-    }
-    const pieceQty = piecesFromDisplayQuantity(displayQty, "pair");
+  async function addPowerToCart(power: CatalogPower, pieceQty: number) {
     const lensItem = catalogPowerToLensItem(power, product);
     const lineId = buildCartLineId({
       id: lensItem.id,
@@ -80,16 +81,26 @@ export function StorefrontProductBuyScreen({
       eye: lensItem.eye,
     });
     const existing = cartItems.find((entry) => entry.cartLineId === lineId);
+    if (existing) {
+      await updateQuantity(lineId, pieceQty);
+    } else {
+      await addToCart(lensItem, pieceQty);
+    }
+    router.push("/cart");
+  }
 
+  async function handleAddToCart(power: CatalogPower) {
+    const displayQty = Number(quantityInput);
+    const qtyError = validateDisplayQuantityForMode(displayQty, "pair", "retail");
+    if (qtyError) {
+      setError(qtyError);
+      return;
+    }
+    const pieceQty = piecesFromDisplayQuantity(displayQty, "pair");
     setSubmitting(true);
     setError(null);
     try {
-      if (existing) {
-        await updateQuantity(lineId, pieceQty);
-      } else {
-        await addToCart(lensItem, pieceQty);
-      }
-      router.push("/cart");
+      await addPowerToCart(power, pieceQty);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add to cart.");
     } finally {
@@ -132,118 +143,156 @@ export function StorefrontProductBuyScreen({
         </p>
       </header>
 
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setPage(1);
-          setSelectedPowerId("");
-        }}
-      >
-        <Input
-          aria-label="Filter powers"
-          value={powerSearch}
-          onChange={(event) => setPowerSearch(event.target.value)}
-          placeholder="Filter by power…"
+      {pickerLoading ? (
+        <p className="text-sm text-[var(--brand-text-muted)]">Loading…</p>
+      ) : null}
+
+      {groupedMode && picker?.mode === "grouped" ? (
+        <GroupedPowerPicker
+          product={product}
+          picker={picker}
+          onAddResolved={async (power, pieceQty) => {
+            await addPowerToCart(power, pieceQty);
+          }}
         />
-        <Button type="submit" variant="outline">
-          Apply
-        </Button>
-      </form>
-
-      {loading ? <p className="text-sm text-[var(--brand-text-muted)]">Loading available powers…</p> : null}
-      {refreshing ? <p className="text-xs text-[var(--brand-text-muted)]">Refreshing…</p> : null}
-      {loadError ? (
-        <p role="alert" className="text-sm">
-          {loadError.message}{" "}
-          <button type="button" className="underline" onClick={() => void refetch()}>
-            Retry
-          </button>
-        </p>
       ) : null}
 
-      <PowerList
-        items={data?.items ?? []}
-        selectedPowerId={selectedPowerId}
-        onSelect={setSelectedPowerId}
-      />
-
-      {data && data.items.length === 0 && !loading ? (
-        <p className="text-sm text-[var(--brand-text-muted)]">
-          {powerSearch.trim()
-            ? "No in-stock powers match that filter. Clear the filter or try another power (e.g. axis or RIGHT)."
-            : "Nothing in stock for this product right now. Try another product, or check back after restock."}
-        </p>
-      ) : null}
-
-      {data && (data.total ?? 0) > (data.limit ?? 0) ? (
-        <div className="flex items-center gap-3 text-sm">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={page <= 1}
-            onClick={() => {
-              setPage((value) => value - 1);
+      {!groupedMode && !pickerLoading ? (
+        <>
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPage(1);
               setSelectedPowerId("");
             }}
           >
-            Previous
-          </Button>
-          Page {page} of{" "}
-          {Math.max(1, Math.ceil((data.total ?? 0) / Math.max(1, data.limit ?? 1)))}
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!data.hasMore}
-            onClick={() => {
-              setPage((value) => value + 1);
-              setSelectedPowerId("");
-            }}
-          >
-            Next
-          </Button>
-        </div>
-      ) : null}
-
-      {selectedPower ? (
-        <section className="space-y-4 rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] p-5">
-          <h2 className="text-lg font-semibold">{formatCatalogPowerLabel(selectedPower)}</h2>
-          <p className="text-sm">
-            ₹{selectedPower.price.toFixed(2)} {LENS_PRICE_PER_PAIR_LABEL} · {selectedPower.available} available
-          </p>
-          <label className="block space-y-1 text-sm">
-            Quantity (pairs)
             <Input
-              inputMode="decimal"
-              value={quantityInput}
-              onChange={(event) =>
-                setQuantityInput(sanitizePairQuantityInput(event.target.value))
-              }
+              aria-label="Filter powers"
+              value={powerSearch}
+              onChange={(event) => setPowerSearch(event.target.value)}
+              placeholder="Filter by power…"
             />
-          </label>
-          {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
-          <Button
-            disabled={submitting || selectedPower.available <= 0}
-            onClick={() => void handleAddToCart(selectedPower)}
-            className="w-full rounded-xl font-bold"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Adding…
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="size-4" />
-                Add to cart
-              </>
-            )}
-          </Button>
-        </section>
-      ) : data && data.items.length > 0 && !loading ? (
-        <p className="text-sm text-[var(--brand-text-muted)]">
-          Select a power above to add it to your cart.
-        </p>
+            <Button type="submit" variant="outline">
+              Apply
+            </Button>
+          </form>
+
+          {loading ? (
+            <p className="text-sm text-[var(--brand-text-muted)]">
+              Loading available powers…
+            </p>
+          ) : null}
+          {refreshing ? (
+            <p className="text-xs text-[var(--brand-text-muted)]">Refreshing…</p>
+          ) : null}
+          {loadError ? (
+            <p role="alert" className="text-sm">
+              {loadError.message}{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => void refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : null}
+
+          <PowerList
+            items={data?.items ?? []}
+            selectedPowerId={selectedPowerId}
+            onSelect={setSelectedPowerId}
+          />
+
+          {data && data.items.length === 0 && !loading ? (
+            <p className="text-sm text-[var(--brand-text-muted)]">
+              {powerSearch.trim()
+                ? "No in-stock powers match that filter. Clear the filter or try another power (e.g. axis or RIGHT)."
+                : "Nothing in stock for this product right now. Try another product, or check back after restock."}
+            </p>
+          ) : null}
+
+          {data && (data.total ?? 0) > (data.limit ?? 0) ? (
+            <div className="flex items-center gap-3 text-sm">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={page <= 1}
+                onClick={() => {
+                  setPage((value) => value - 1);
+                  setSelectedPowerId("");
+                }}
+              >
+                Previous
+              </Button>
+              Page {page} of{" "}
+              {Math.max(
+                1,
+                Math.ceil((data.total ?? 0) / Math.max(1, data.limit ?? 1))
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!data.hasMore}
+                onClick={() => {
+                  setPage((value) => value + 1);
+                  setSelectedPowerId("");
+                }}
+              >
+                Next
+              </Button>
+            </div>
+          ) : null}
+
+          {selectedPower ? (
+            <section className="space-y-4 rounded-2xl border border-[var(--brand-card-border)] bg-[var(--brand-card)] p-5">
+              <h2 className="text-lg font-semibold">
+                {formatCatalogPowerLabel(selectedPower)}
+              </h2>
+              <p className="text-sm">
+                ₹{selectedPower.price.toFixed(2)} {LENS_PRICE_PER_PAIR_LABEL} ·{" "}
+                {selectedPower.available} available
+              </p>
+              <label className="block space-y-1 text-sm">
+                Quantity (pairs)
+                <Input
+                  inputMode="decimal"
+                  value={quantityInput}
+                  onChange={(event) =>
+                    setQuantityInput(sanitizePairQuantityInput(event.target.value))
+                  }
+                />
+              </label>
+              {error ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {error}
+                </p>
+              ) : null}
+              <Button
+                disabled={submitting || selectedPower.available <= 0}
+                onClick={() => void handleAddToCart(selectedPower)}
+                className="w-full rounded-xl font-bold"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Adding…
+                  </>
+                ) : (
+                  <>
+                    <ShoppingCart className="size-4" />
+                    Add to cart
+                  </>
+                )}
+              </Button>
+            </section>
+          ) : data && data.items.length > 0 && !loading ? (
+            <p className="text-sm text-[var(--brand-text-muted)]">
+              Select a power above to add it to your cart.
+            </p>
+          ) : null}
+        </>
       ) : null}
     </main>
   );

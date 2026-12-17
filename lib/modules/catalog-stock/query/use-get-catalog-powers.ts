@@ -9,10 +9,12 @@ export function useGetCatalogPowers(params: {
   productId?: string;
   page?: number;
   limit?: number;
+  enabled?: boolean;
 }) {
   return useApiQuery(
     QUERY_REGISTRY.getCatalogPowers,
     () => fetchCatalogPowers(params),
-    [params.q, params.productId, params.page, params.limit]
+    [params.q, params.productId, params.page, params.limit],
+    { enabled: params.enabled ?? true }
   );
 }
