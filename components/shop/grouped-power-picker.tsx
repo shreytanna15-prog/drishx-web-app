@@ -36,14 +36,19 @@ function allowedForAxis(
 
 export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
   const axes = picker.group.axes;
-  const [axis, setAxis] = useState<number | null>(axes[0] ?? null);
-  const allowedMap = allowedForAxis(picker, axis);
-  const sphOptions = picker.sphValues.filter(
-    (sph) => (allowedMap[sph.toFixed(2)] ?? []).length > 0
-  );
+  // Auto-select only when there is exactly one axis (plan B5); multi-axis needs a choice.
+  const [axis, setAxis] = useState<number | null>(axes.length === 1 ? axes[0]! : null);
+  const needsAxisChoice = axes.length > 1 && axis === null;
+  const allowedMap = needsAxisChoice ? {} : allowedForAxis(picker, axis);
+  const sphOptions = needsAxisChoice
+    ? []
+    : picker.sphValues.filter(
+        (sph) => (allowedMap[sph.toFixed(2)] ?? []).length > 0
+      );
   const [sph, setSph] = useState(sphOptions[0] ?? picker.sphValues[0] ?? 0);
   const cylOptions = allowedMap[sph.toFixed(2)] ?? [];
   const [cyl, setCyl] = useState(cylOptions[0] ?? 0);
+  const [snapNotice, setSnapNotice] = useState(false);
   const [quantityInput, setQuantityInput] = useState("1");
   const [available, setAvailable] = useState<number | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -52,7 +57,9 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
 
   useEffect(() => {
     const legal = allowedMap[sph.toFixed(2)] ?? [];
-    setCyl((prev) => snapCylForSph(prev, legal));
+    const next = snapCylForSph(cyl, legal);
+    setSnapNotice(legal.length > 0 && next !== cyl);
+    setCyl(next);
     // Snap only when SPH / axis map changes — not on every CYL tweak.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
   }, [sph, axis]);
@@ -105,11 +112,15 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
         setAvailable(0);
         return;
       }
+      if (!res.lensProductPowerId) {
+        setError("This power is not stocked yet. Please pick another.");
+        return;
+      }
       const power: CatalogPower = {
         id: res.lensProductPowerId,
         productId: product.productId,
         variantId: res.variantId,
-        skuCode: res.skuCode,
+        skuCode: "",
         name: res.name,
         family: product.familyName,
         familyCode: product.familyCode,
@@ -119,8 +130,8 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
         sph: res.sph,
         cyl: res.cyl,
         axis: res.axis,
-        addition: null,
-        eye: null,
+        addition: res.addition,
+        eye: res.eye,
         price: res.sellingPrice,
         available: res.available,
       };
@@ -175,7 +186,7 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
         </h2>
         {sphOptions.length === 0 ? (
           <p className="text-sm text-[var(--brand-text-muted)]">
-            No powers in this band.
+            {needsAxisChoice ? "Choose an axis to see powers." : "No powers in this band."}
           </p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -197,6 +208,10 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
                 <p className="text-sm text-[var(--brand-text-muted)]">
                   No CYL for this SPH.
                 </p>
+              ) : cylOptions.length === 1 && cylOptions[0] === 0 ? (
+                <span className="inline-flex items-center rounded-xl border border-dashed border-[var(--brand-card-border)] px-3 py-2 text-sm text-[var(--brand-text-muted)]">
+                  CYL 0.00 (only option)
+                </span>
               ) : (
                 <PrescriptionWheelPicker
                   options={cylOptions}
@@ -208,7 +223,9 @@ export function GroupedPowerPicker({ product, picker, onAddResolved }: Props) {
           </div>
         )}
         <p className="mt-3 text-xs text-[var(--brand-text-muted)]">
-          Higher SPH may reduce available CYL.
+          {snapNotice
+            ? "CYL adjusted to the closest available power."
+            : "Higher SPH may reduce available CYL."}
         </p>
       </div>
 

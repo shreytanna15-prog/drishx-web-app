@@ -19,7 +19,6 @@ export type GroupedPickerGrouped = {
     cylMax: number;
     members: Array<{
       variantId: string;
-      skuCode: string;
       sphMin: number;
       sphMax: number;
       cylMin: number;
@@ -35,7 +34,7 @@ export type GroupedPickerGrouped = {
 export type GroupedPickerDto = GroupedPickerLegacy | GroupedPickerGrouped;
 
 export type ResolveSelectionResult = {
-  lensProductPowerId: string;
+  lensProductPowerId: string | null;
   variantId: string;
   groupId: string;
   sellingPrice: number;
@@ -43,6 +42,7 @@ export type ResolveSelectionResult = {
   sph: number;
   cyl: number;
   axis: number | null;
-  skuCode: string;
+  addition: number | null;
+  eye: string | null;
   name: string;
 };

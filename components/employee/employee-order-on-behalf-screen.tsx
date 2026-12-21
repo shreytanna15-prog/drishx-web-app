@@ -434,7 +434,13 @@ export function EmployeeOrderOnBehalfScreen() {
   }
 
   function addCatalogLine(lens: LensItem) {
-    if (!lens.lensProductPowerId) return;
+    if (!lens.lensProductPowerId) {
+      // Never a silent no-op (O-16): legacy lenses are retired for new orders (D4).
+      window.alert(
+        "This lens has no selectable power in the current catalog. Open it from Shop and pick a power."
+      );
+      return;
+    }
     setSelectedLines((current) => {
       const existing = current.find((line) => line.lens.lensProductPowerId === lens.lensProductPowerId);
       if (existing) {
