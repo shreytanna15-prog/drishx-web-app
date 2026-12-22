@@ -183,38 +183,26 @@ function mapStorefrontCardItems(
 }
 
 /**
- * Prefer Storefront Catalog cards.
- * If storefront responds OK, trust it even when empty (inactive cards must stay hidden).
- * Fall back to legacy only when storefront is unreachable / non-OK.
+ * Storefront Catalog cards (single source of truth — no legacy fallback).
+ * Empty is a valid answer (inactive cards stay hidden); non-OK throws so a
+ * stale/missing deployment surfaces as an error instead of old catalog data.
  */
 export async function fetchLensCatalogItems(
   type: string
 ): Promise<LensCatalogItem[]> {
-  const storefrontParams = new URLSearchParams({ family: type });
-  try {
-    const storefrontRes = await fetch(
-      `/api/storefront/cards?${storefrontParams.toString()}`,
-      { cache: "no-store" }
-    );
-    if (storefrontRes.ok) {
-      const data = (await storefrontRes.json()) as {
-        items?: Array<{ id?: string; name?: string; productCount?: number }>;
-      };
-      return mapStorefrontCardItems(data.items ?? []);
-    }
-  } catch {
-    // fall through to legacy
-  }
-
-  const params = new URLSearchParams({ type });
-  const response = await fetch(`/api/lenses/items?${params.toString()}`, {
+  const params = new URLSearchParams({ family: type });
+  const response = await fetch(`/api/storefront/cards?${params.toString()}`, {
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error("Failed to load lens items");
+    throw new Error(
+      `Storefront catalog unavailable (backend returned ${response.status})`
+    );
   }
-  const data = (await response.json()) as { items?: LensCatalogItem[] };
-  return data.items ?? [];
+  const data = (await response.json()) as {
+    items?: Array<{ id?: string; name?: string; productCount?: number }>;
+  };
+  return mapStorefrontCardItems(data.items ?? []);
 }
 
 /** Visible parents under a storefront card (same membership resolver as admin). */
